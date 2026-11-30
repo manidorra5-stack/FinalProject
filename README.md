@@ -22,3 +22,5 @@ Application web de gestion académique développée avec **Python (Flask)**, **B
 - **Pipeline 1 (`jenkins/Jenkinsfile.pr`) :** Build & Smoke Test sur Pull Request vers `dev`.
 - **Pipeline 2 (`jenkins/Jenkinsfile.dev`) :** Build complet avec parallélisation Python 3.11 / 3.12 sur push `dev`.
 - **Pipeline 3 (`jenkins/Jenkinsfile.release`) :** Build versionné sur tag `vX.Y.Z` avec archivage des artefacts.
+
+<!-- CI/CD PR Pipeline Verification -->

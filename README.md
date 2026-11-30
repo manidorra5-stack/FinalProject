@@ -24,3 +24,5 @@ Application web de gestion académique développée avec **Python (Flask)**, **B
 - **Pipeline 3 (`jenkins/Jenkinsfile.release`) :** Build versionné sur tag `vX.Y.Z` avec archivage des artefacts.
 
 <!-- CI/CD PR Pipeline Verification -->
+
+<!-- CI/CD PR Pipeline Verification -->

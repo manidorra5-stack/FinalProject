@@ -2,53 +2,138 @@ pipeline {
     agent any
 
     triggers {
-        githubPush()
+        GenericTrigger(
+            genericVariables: [
+                [key: 'BRANCH', value: '$.ref']
+            ],
+            causeString: 'Triggered on push/merge to dev',
+            token: 'taskflow-dev',
+            regexpFilterText: '$BRANCH',
+            regexpFilterExpression: '^refs/heads/dev$'
+        )
     }
-environment {
-    PATH = "C:\\Users\\senda\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin;${env.PATH}"
-    DOCKER_CONFIG = "C:\\Users\\senda\\.docker"
-    COMPOSE_PROJECT_NAME = "sms_dev_${env.BUILD_NUMBER}"
-    HOST_PORT = "5002"
-    APP_VERSION = "dev-${env.BUILD_NUMBER}"
-}
+
+    environment {
+        PATH = "C:\\Users\\senda\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin;${env.PATH}"
+        DOCKER_CONFIG = "C:\\Users\\senda\\.docker"
+        COMPOSE_PROJECT_NAME = "sms_dev_${env.BUILD_NUMBER}"
+        HOST_PORT = "5002"
+        APP_VERSION = "dev-${env.BUILD_NUMBER}"
+    }
+
     stages {
-        stage('Checkout Branch') {
+        stage('Checkout') {
+            when {
+                anyOf {
+                    branch 'dev'
+                    expression { return env.BRANCH == 'refs/heads/dev' || env.BRANCH_NAME == 'dev' }
+                }
+            }
             steps {
                 checkout scm
             }
         }
 
-        stage('Parallel Build & Unit Tests (Python 3.11 & 3.12)') {
-            parallel {
-                stage('Python 3.11 Matrix') {
-                    steps {
-                        bat 'docker build --build-arg PYTHON_VERSION=3.11 --build-arg APP_VERSION=%APP_VERSION%-py311 -t sms-test-py311:%BUILD_NUMBER% .'
-                        bat 'docker run --rm sms-test-py311:%BUILD_NUMBER% pytest -v'
-                        bat 'docker rmi -f sms-test-py311:%BUILD_NUMBER%'
-                    }
+        stage('Setup') {
+            when {
+                anyOf {
+                    branch 'dev'
+                    expression { return env.BRANCH == 'refs/heads/dev' || env.BRANCH_NAME == 'dev' }
                 }
-                stage('Python 3.12 Matrix') {
-                    steps {
-                        bat 'docker build --build-arg PYTHON_VERSION=3.12 --build-arg APP_VERSION=%APP_VERSION% -t sms-test-py312:%BUILD_NUMBER% .'
-                        bat 'docker run --rm sms-test-py312:%BUILD_NUMBER% pytest -v'
-                        bat 'docker rmi -f sms-test-py312:%BUILD_NUMBER%'
-                    }
-                }
+            }
+            steps {
+                bat '''
+                if not exist artifacts mkdir artifacts
+                docker --version
+                docker compose version
+                echo Target Branch: dev
+                echo Compose Project: %COMPOSE_PROJECT_NAME%
+                echo App Version: %APP_VERSION%
+                '''
             }
         }
 
-        stage('Integration Deploy & Smoke Test') {
+        stage('Build') {
+            when {
+                anyOf {
+                    branch 'dev'
+                    expression { return env.BRANCH == 'refs/heads/dev' || env.BRANCH_NAME == 'dev' }
+                }
+            }
             steps {
-                bat 'docker compose up -d --build'
+                script {
+                    parallel(
+                        "Python 3.11 Matrix": {
+                            bat "docker build --build-arg PYTHON_VERSION=3.11 --build-arg APP_VERSION=${APP_VERSION}-py311 -t sms-test-py311:${BUILD_NUMBER} ."
+                            bat "docker run --rm -v \"%WORKSPACE%/artifacts:/app/artifacts\" sms-test-py311:${BUILD_NUMBER} pytest -v --junitxml=/app/artifacts/dev_unit_py311.xml"
+                            bat "docker rmi -f sms-test-py311:${BUILD_NUMBER}"
+                        },
+                        "Python 3.12 Matrix": {
+                            bat "docker build --build-arg PYTHON_VERSION=3.12 --build-arg APP_VERSION=${APP_VERSION} -t sms-test-py312:${BUILD_NUMBER} ."
+                            bat "docker run --rm -v \"%WORKSPACE%/artifacts:/app/artifacts\" sms-test-py312:${BUILD_NUMBER} pytest -v --junitxml=/app/artifacts/dev_unit_py312.xml"
+                            bat "docker rmi -f sms-test-py312:${BUILD_NUMBER}"
+                        }
+                    )
+                }
+                bat 'docker compose build'
+            }
+        }
+
+        stage('Run (Docker)') {
+            when {
+                anyOf {
+                    branch 'dev'
+                    expression { return env.BRANCH == 'refs/heads/dev' || env.BRANCH_NAME == 'dev' }
+                }
+            }
+            steps {
+                bat '''
+                docker compose up -d --wait
+                docker compose ps
+                docker inspect --format="{{.State.Health.Status}}" sms_mysql_%COMPOSE_PROJECT_NAME%
+                docker inspect --format="{{.State.Health.Status}}" sms_web_%COMPOSE_PROJECT_NAME%
+                '''
+            }
+        }
+
+        stage('Smoke Test') {
+            when {
+                anyOf {
+                    branch 'dev'
+                    expression { return env.BRANCH == 'refs/heads/dev' || env.BRANCH_NAME == 'dev' }
+                }
+            }
+            steps {
                 bat 'docker run --rm --network %COMPOSE_PROJECT_NAME%_sms_network -v "%WORKSPACE%/scripts:/app/scripts" -v "%WORKSPACE%/artifacts:/app/artifacts" student-management-system:%APP_VERSION% python /app/scripts/smoke_test.py --url http://web:5000 --report /app/artifacts/dev_smoke_report.json'
+            }
+        }
+
+        stage('Archive Artifacts') {
+            when {
+                anyOf {
+                    branch 'dev'
+                    expression { return env.BRANCH == 'refs/heads/dev' || env.BRANCH_NAME == 'dev' }
+                }
+            }
+            steps {
+                bat '''
+                echo Pipeline: sms-dev-pipeline > artifacts\\dev_pipeline_report.txt
+                echo Build: #%BUILD_NUMBER% >> artifacts\\dev_pipeline_report.txt
+                echo App Version: %APP_VERSION% >> artifacts\\dev_pipeline_report.txt
+                echo Status: PASSED >> artifacts\\dev_pipeline_report.txt
+                '''
+                archiveArtifacts artifacts: 'artifacts/*.json, artifacts/*.xml, artifacts/*.txt', allowEmptyArchive: false
             }
         }
     }
 
     post {
         always {
-            bat 'docker compose down -v'
-            archiveArtifacts artifacts: 'artifacts/*.json', allowEmptyArchive: true
+            bat '''
+            if exist artifacts docker compose logs > artifacts\\dev_compose.log 2>&1
+            docker compose down -v
+            '''
+            archiveArtifacts artifacts: 'artifacts/*.log, artifacts/*.json, artifacts/*.xml, artifacts/*.txt', allowEmptyArchive: true
         }
     }
 }

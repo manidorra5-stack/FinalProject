@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Connexion{% endblock %}
+
+{% block content %}
+<div class="login-card">
+    <div class="text-center mb-4">
+        <img src="{{ url_for('static', filename='img/isg-logo.png') }}" alt="Logo ISG Sousse" class="login-logo mb-3">
+        <h2 class="fw-bold mb-1" style="font-size: 1.5rem;">Espace Académique ISGS</h2>
+        <p class="text-muted small mb-0">Connectez-vous pour gérer les étudiants, cours et notes</p>
+    </div>
+
+    <form method="POST" action="{{ url_for('auth.login') }}">
+        <div class="mb-3">
+            <label for="username" class="form-label fw-semibold small text-dark">Nom d'utilisateur</label>
+            <div class="input-group">
+                <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-person"></i></span>
+                <input type="text" class="form-control border-start-0 ps-0" id="username" name="username" placeholder="admin ou teacher" required autofocus>
+            </div>
+        </div>
+
+        <div class="mb-4">
+            <label for="password" class="form-label fw-semibold small text-dark">Mot de passe</label>
+            <div class="input-group">
+                <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-lock"></i></span>
+                <input type="password" class="form-control border-start-0 ps-0" id="password" name="password" placeholder="••••••••" required>
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">
+            <i class="bi bi-box-arrow-in-right me-2"></i>Se connecter
+        </button>
+    </form>
+
+    <div class="demo-box mt-4">
+        <div class="fw-semibold text-dark small mb-2"><i class="bi bi-shield-check text-primary me-1"></i>Comptes de démonstration</div>
+        <div class="d-flex justify-content-between align-items-center small py-1">
+            <span class="text-muted">Administrateur</span>
+            <code>admin / admin123</code>
+        </div>
+        <div class="d-flex justify-content-between align-items-center small py-1 border-top">
+            <span class="text-muted">Enseignant</span>
+            <code>teacher / teacher123</code>
+        </div>
+    </div>
+</div>
+{% endblock %}

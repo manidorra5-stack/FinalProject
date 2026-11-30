@@ -5,8 +5,8 @@ pipeline {
         githubPush()
     }
 
-   environment {
-    PATH = "C:\\Users\\senda\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin;${env.PATH}"
+environment {
+    PATH = "C:\\Users\\senda\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin;C:\\Users\\senda\\AppData\\Local\\Programs\\DockerDesktop\\resources\\cli-plugins;${env.PATH}"
     COMPOSE_PROJECT_NAME = "sms_dev_${env.BUILD_NUMBER}"
     HOST_PORT = "5002"
     APP_VERSION = "dev-${env.BUILD_NUMBER}"

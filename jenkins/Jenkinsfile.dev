@@ -1,5 +1,15 @@
 pipeline {
     agent any
+triggers {
+    GenericTrigger(
+        genericVariables: [
+            [key: 'BRANCH', value: '$.ref']
+        ],
+        token: 'taskflow-dev',
+        regexpFilterText: '$BRANCH',
+        regexpFilterExpression: '^refs/heads/dev$'
+    )
+}
 
     environment {
         COMPOSE_PROJECT_NAME = "sms_dev_${env.BUILD_NUMBER}"

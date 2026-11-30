@@ -1,15 +1,9 @@
 pipeline {
     agent any
-triggers {
-    GenericTrigger(
-        genericVariables: [
-            [key: 'BRANCH', value: '$.ref']
-        ],
-        token: 'taskflow-dev',
-        regexpFilterText: '$BRANCH',
-        regexpFilterExpression: '^refs/heads/dev$'
-    )
-}
+
+    triggers {
+        githubPush()
+    }
 
     environment {
         COMPOSE_PROJECT_NAME = "sms_dev_${env.BUILD_NUMBER}"
@@ -18,7 +12,7 @@ triggers {
     }
 
     stages {
-        stage('Checkout dev Branch') {
+        stage('Checkout Branch') {
             steps {
                 checkout scm
             }
@@ -26,7 +20,6 @@ triggers {
 
         stage('Parallel Build & Unit Tests (Python 3.11 & 3.12)') {
             parallel {
-<<<<<<< HEAD
                 stage('Python 3.11 Matrix') {
                     steps {
                         bat 'docker build --build-arg PYTHON_VERSION=3.11 --build-arg APP_VERSION=%APP_VERSION%-py311 -t sms-test-py311:%BUILD_NUMBER% .'
@@ -34,15 +27,6 @@ triggers {
                         bat 'docker rmi -f sms-test-py311:%BUILD_NUMBER%'
                     }
                 }
-=======
-           stage('Python 3.11 Matrix') {
-    steps {
-        bat 'docker build --build-arg PYTHON_VERSION=3.11 --build-arg APP_VERSION=%APP_VERSION%-py311 -t sms-test-py311:%BUILD_NUMBER% .'
-        bat 'docker run --rm sms-test-py311:%BUILD_NUMBER% pytest -v'
-        bat 'docker rmi -f sms-test-py311:%BUILD_NUMBER%'
-    }
-}
->>>>>>> origin/dev
                 stage('Python 3.12 Matrix') {
                     steps {
                         bat 'docker build --build-arg PYTHON_VERSION=3.12 --build-arg APP_VERSION=%APP_VERSION% -t sms-test-py312:%BUILD_NUMBER% .'
